@@ -1,0 +1,425 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Universal AI Chat</title>
+  <style>
+    /* --- CSS VARIABLES (THEMING) --- */
+    :root {
+      --bg-app: #131314;
+      --bg-sidebar: #1e1f20;
+      --bg-surface: #282a2c;
+      --bg-input: #1e1f20;
+      --text-primary: #e3e3e3;
+      --text-secondary: #c4c7c5;
+      --accent-color: #a8c7fa;
+      --border-color: #444746;
+      --font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      --sidebar-width: 280px;
+    }
+
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      font-family: var(--font-family);
+      background-color: var(--bg-app);
+      color: var(--text-primary);
+      height: 100vh;
+      display: flex;
+      overflow: hidden;
+    }
+
+    /* --- LAYOUT --- */
+    .app-container {
+      display: flex;
+      width: 100%;
+      height: 100%;
+    }
+
+    /* --- SIDEBAR --- */
+    .sidebar {
+      width: var(--sidebar-width);
+      background-color: var(--bg-sidebar);
+      display: flex;
+      flex-direction: column;
+      transition: transform 0.3s ease;
+      z-index: 10;
+    }
+    
+    .sidebar.collapsed { transform: translateX(-100%); position: absolute; }
+
+    .sidebar-header { padding: 16px; }
+
+    .new-chat-btn {
+      width: 100%;
+      background-color: var(--bg-surface);
+      color: var(--text-primary);
+      border: 1px solid var(--border-color);
+      padding: 12px 16px;
+      border-radius: 24px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      cursor: pointer;
+      font-size: 14px;
+      font-weight: 500;
+      transition: background 0.2s;
+    }
+
+    .new-chat-btn:hover { background-color: #333537; }
+
+    .chat-history {
+      flex: 1;
+      overflow-y: auto;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .history-item {
+      padding: 12px;
+      border-radius: 8px;
+      color: var(--text-secondary);
+      font-size: 14px;
+      cursor: pointer;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .history-item:hover { background-color: var(--bg-surface); }
+
+    /* --- MAIN CHAT AREA --- */
+    .main-content {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      position: relative;
+      height: 100%;
+    }
+
+    .header {
+      padding: 16px 24px;
+      display: flex;
+      align-items: center;
+      gap: 16px;
+    }
+
+    .icon-btn {
+      background: none;
+      border: none;
+      color: var(--text-secondary);
+      cursor: pointer;
+      padding: 8px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: background 0.2s;
+    }
+
+    .icon-btn:hover { background-color: var(--bg-surface); color: var(--text-primary); }
+
+    .chat-display {
+      flex: 1;
+      overflow-y: auto;
+      padding: 24px;
+      display: flex;
+      flex-direction: column;
+      gap: 24px;
+      scroll-behavior: smooth;
+    }
+
+    .message-row {
+      display: flex;
+      width: 100%;
+      max-width: 800px;
+      margin: 0 auto;
+      gap: 16px;
+    }
+
+    .message-row.user { flex-direction: row-reverse; }
+
+    .avatar {
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .avatar.ai { background-color: var(--bg-surface); }
+    .avatar.user { background-color: var(--accent-color); color: #000; }
+
+    .message-content {
+      max-width: 80%;
+      line-height: 1.6;
+      font-size: 16px;
+    }
+
+    .message-row.user .message-content {
+      background-color: var(--bg-surface);
+      padding: 12px 16px;
+      border-radius: 18px 18px 4px 18px;
+    }
+
+    .message-row.ai .message-content {
+      padding: 4px 0;
+      color: var(--text-primary);
+    }
+
+    /* --- INPUT AREA --- */
+    .input-container {
+      padding: 24px;
+      display: flex;
+      justify-content: center;
+      background: linear-gradient(180deg, transparent, var(--bg-app) 20%);
+    }
+
+    .input-wrapper {
+      width: 100%;
+      max-width: 800px;
+      background-color: var(--bg-input);
+      border-radius: 24px;
+      padding: 12px 16px;
+      display: flex;
+      align-items: flex-end;
+      gap: 12px;
+      border: 1px solid var(--border-color);
+      transition: border-color 0.2s;
+    }
+
+    .input-wrapper:focus-within { border-color: var(--text-secondary); }
+
+    .chat-input {
+      flex: 1;
+      background: none;
+      border: none;
+      color: var(--text-primary);
+      font-size: 16px;
+      font-family: inherit;
+      resize: none;
+      max-height: 200px;
+      min-height: 24px;
+      outline: none;
+      padding: 4px 0;
+      line-height: 1.5;
+    }
+
+    .chat-input::placeholder { color: #8e8e8e; }
+
+    .send-btn {
+      background-color: var(--text-primary);
+      color: var(--bg-app);
+      border: none;
+      border-radius: 50%;
+      width: 32px;
+      height: 32px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      opacity: 0.5;
+      transition: opacity 0.2s;
+      flex-shrink: 0;
+    }
+
+    .send-btn.active { opacity: 1; }
+
+    /* Scrollbar Styling */
+    ::-webkit-scrollbar { width: 8px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: var(--border-color); border-radius: 4px; }
+    ::-webkit-scrollbar-thumb:hover { background: var(--text-secondary); }
+
+    /* Responsive */
+    @media (max-width: 768px) {
+      .sidebar { position: absolute; height: 100%; }
+      .message-content { max-width: 90%; }
+    }
+  </style>
+</head>
+<body>
+
+  <div class="app-container">
+    <aside class="sidebar" id="sidebar">
+      <div class="sidebar-header">
+        <button class="new-chat-btn" onclick="clearChat()">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg>
+          New chat
+        </button>
+      </div>
+      <div class="chat-history" id="chat-history-list">
+        <div class="history-item">How to learn Javascript</div>
+        <div class="history-item">Explain Quantum Computing</div>
+        <div class="history-item">Write a sci-fi short story</div>
+      </div>
+    </aside>
+
+    <main class="main-content">
+      <header class="header">
+        <button class="icon-btn" onclick="toggleSidebar()" title="Toggle Sidebar">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12h18M3 6h18M3 18h18"/></svg>
+        </button>
+        <span style="font-weight: 500; font-size: 18px;">Universal AI</span>
+      </header>
+
+      <div class="chat-display" id="chat-display">
+        <div class="message-row ai">
+          <div class="avatar ai">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/></svg>
+          </div>
+          <div class="message-content">
+            Hello! I'm your Universal AI assistant. How can I help you today?
+          </div>
+        </div>
+      </div>
+
+      <div class="input-container">
+        <div class="input-wrapper">
+          <textarea 
+            class="chat-input" 
+            id="chat-input" 
+            placeholder="Enter a prompt here..." 
+            rows="1"
+          ></textarea>
+          <button class="send-btn" id="send-btn" onclick="handleSend()">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 2L11 13M22 2l-7 20-4-9-9-4 20-7z"/></svg>
+          </button>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script>
+    // --- STATE & DOM ELEMENTS ---
+    const inputField = document.getElementById('chat-input');
+    const sendBtn = document.getElementById('send-btn');
+    const chatDisplay = document.getElementById('chat-display');
+    const sidebar = document.getElementById('sidebar');
+    let isGenerating = false;
+
+    // --- AUTO-EXPAND TEXTAREA ---
+    inputField.addEventListener('input', function() {
+      this.style.height = 'auto';
+      this.style.height = (this.scrollHeight) + 'px';
+      
+      // Toggle send button opacity based on content
+      if (this.value.trim().length > 0) {
+        sendBtn.classList.add('active');
+      } else {
+        sendBtn.classList.remove('active');
+      }
+    });
+
+    // --- HANDLE ENTER KEY ---
+    inputField.addEventListener('keydown', function(e) {
+      if (e.key === 'Enter' && !e.shiftKey) {
+        e.preventDefault();
+        handleSend();
+      }
+    });
+
+    // --- UI TOGGLES ---
+    function toggleSidebar() {
+      sidebar.classList.toggle('collapsed');
+    }
+
+    function clearChat() {
+      chatDisplay.innerHTML = `
+        <div class="message-row ai">
+          <div class="avatar ai">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/></svg>
+          </div>
+          <div class="message-content">
+            New conversation started. What's on your mind?
+          </div>
+        </div>
+      `;
+    }
+
+    // --- MESSAGE HANDLING ---
+    function handleSend() {
+      const text = inputField.value.trim();
+      if (!text || isGenerating) return;
+
+      // 1. Add User Message
+      appendMessage('user', text);
+      
+      // 2. Reset Input
+      inputField.value = '';
+      inputField.style.height = 'auto';
+      sendBtn.classList.remove('active');
+
+      // 3. Simulate AI Response
+      isGenerating = true;
+      simulateAIResponse();
+    }
+
+    function appendMessage(role, text) {
+      const row = document.createElement('div');
+      row.className = `message-row ${role}`;
+
+      const avatar = document.createElement('div');
+      avatar.className = `avatar ${role}`;
+      
+      // Set Avatar Icon
+      if (role === 'user') {
+        avatar.innerHTML = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2M12 3a4 4 0 1 0 0 8 4 4 0 0 0 0-8z"/></svg>`;
+      } else {
+        avatar.innerHTML = `<svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/></svg>`;
+      }
+
+      const content = document.createElement('div');
+      content.className = 'message-content';
+      
+      // Preserve line breaks for user input
+      if (role === 'user') {
+        content.textContent = text;
+        content.style.whiteSpace = 'pre-wrap';
+      }
+
+      row.appendChild(avatar);
+      row.appendChild(content);
+      chatDisplay.appendChild(row);
+      
+      scrollToBottom();
+      return content; // Return the text container for streaming
+    }
+
+    function simulateAIResponse() {
+      // Create empty AI message row
+      const contentContainer = appendMessage('ai', '');
+      
+      // Mock AI Text
+      const responseText = "As an AI, I am processing your request. This is a simulated response designed to demonstrate the typewriter streaming effect common in modern Large Language Model interfaces like Gemini. \n\nNotice how the text flows naturally, and the scrollbar automatically stays at the bottom.";
+      
+      let index = 0;
+      
+      // Typewriter Effect
+      function typeChar() {
+        if (index < responseText.length) {
+          contentContainer.textContent += responseText.charAt(index);
+          index++;
+          scrollToBottom();
+          // Randomize typing speed for realism (10ms to 30ms)
+          setTimeout(typeChar, Math.random() * 20 + 10);
+        } else {
+          isGenerating = false;
+        }
+      }
+      
+      // Initial delay before typing starts
+      setTimeout(typeChar, 600);
+    }
+
+    function scrollToBottom() {
+      chatDisplay.scrollTop = chatDisplay.scrollHeight;
+    }
+  </script>
+</body>
+</html>
